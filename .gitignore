@@ -1,0 +1,16 @@
+# 数据与隐私(永不入库)
+data/
+*.db
+*.db.*
+!demo/seed.db
+config.yaml
+# demo构建残留(可复现, 不入库)
+demo/build.log
+demo/conflicts.jsonl
+demo/seed.db.maintain.json
+demo/*.topic_marks.jsonl
+# 运行残留
+__pycache__/
+*.pyc
+*.log
+nohup.out

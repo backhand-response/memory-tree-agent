@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>记忆树 Agent · 本地长期记忆系统</title>
+<style>
+:root{
+  --blue:#2c7be5; --green:#38a169; --purple:#805ad5; --orange:#dd6b20;
+  --gold:#b7791f; --red:#c53030; --teal:#319795; --gray:#718096; --ink:#2d3748;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Microsoft YaHei",system-ui,sans-serif;height:100vh;display:flex;flex-direction:column;background:#f4f4f1;color:var(--ink)}
+/* ── 顶栏 ── */
+#topbar{display:flex;align-items:center;gap:14px;padding:10px 18px;background:#1a202c;color:#fff;flex:0 0 auto}
+#topbar .logo{font-weight:700;font-size:16px}
+#topbar .tag{font-size:12px;color:#a0aec0}
+#topbar .chips{margin-left:auto;display:flex;gap:8px}
+.chip{background:#2d3748;border:1px solid #4a5568;border-radius:20px;padding:3px 12px;font-size:12px;color:#cbd5e0}
+.chip b{color:#fff;font-size:13px;margin-right:2px}
+/* ── 三栏 ── */
+#main{flex:1;display:flex;min-height:0}
+#col-chat{flex:0 0 460px;display:flex;flex-direction:column;background:#fff;border-right:1px solid #e2e2dc}
+#col-lens{flex:0 0 400px;display:flex;flex-direction:column;background:#fafaf7;border-right:1px solid #e2e2dc}
+#col-tree{flex:1;display:flex;flex-direction:column;background:#fff;min-width:340px}
+.col-h{padding:10px 14px;font-size:13px;font-weight:700;border-bottom:1px solid #ecece6;display:flex;align-items:center;gap:8px}
+.col-h small{font-weight:400;color:#999}
+.col-b{flex:1;overflow-y:auto;padding:12px 14px}
+/* ── 演示剧本 ── */
+#scripts{padding:10px 14px;border-bottom:1px solid #f0f0ea;background:#fffdf5}
+#scripts .lbl{font-size:11px;color:#b7791f;font-weight:700;letter-spacing:1px;margin-bottom:6px}
+#scripts button{display:block;width:100%;text-align:left;margin-bottom:6px;padding:8px 10px;border:1px solid #e8d9b0;border-radius:8px;background:#fff;font-size:13px;cursor:pointer;color:#6b4f10}
+#scripts button:hover{background:#fef6e0}
+/* ── 对话 ── */
+#stream{flex:1;overflow-y:auto;padding:16px}
+.msg{max-width:94%;margin-bottom:12px;padding:9px 13px;border-radius:10px;line-height:1.7;white-space:pre-wrap;word-break:break-word;font-size:14px}
+.user{margin-left:auto;background:#d8e9ff}
+.ai{margin-right:auto;background:#f0f0ee}
+#input-row{display:flex;gap:8px;padding:12px 14px;border-top:1px solid #eee}
+#input{flex:1;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;outline:none}
+#send{padding:9px 20px;border:none;border-radius:8px;background:var(--blue);color:#fff;font-size:14px;cursor:pointer}
+#send:disabled{background:#aaa}
+.ghost-btn{padding:9px 10px;border:1px solid #d0a020;border-radius:8px;background:#fffaf0;color:#92610e;font-size:12px;cursor:pointer;white-space:nowrap}
+/* ── 透视栏 ── */
+.sec{margin-bottom:14px}
+.sec-t{font-size:11px;font-weight:700;color:#999;letter-spacing:1px;margin-bottom:6px}
+.tool-card{background:#fff;border:1px solid #e8e8e4;border-left:3px solid var(--gray);border-radius:8px;padding:7px 10px;margin-bottom:6px;font-size:12px}
+.tool-card b{font-size:12px}
+.tool-card .rs{color:#888;display:block;margin-top:2px}
+.hit-card{background:#fff;border:1px solid #e8e8e4;border-radius:8px;padding:7px 10px;margin-bottom:6px;font-size:12px;cursor:pointer}
+.hit-card:hover{border-color:var(--blue)}
+.hit-card .nid{color:#999;font-size:11px}
+.hit-card .pv{margin-top:2px;line-height:1.5}
+.simbar{height:4px;border-radius:2px;background:#eee;margin-top:5px;overflow:hidden}
+.simbar i{display:block;height:100%;background:var(--blue)}
+.badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;color:#fff;margin-right:4px;vertical-align:1px}
+.b-attitude{background:var(--red)} .b-strategy{background:var(--teal)} .b-golden{background:var(--gold)}
+.b-insight{background:var(--orange)} .b-dive{background:#2b6cb0} .b-curve{background:var(--purple)}
+.b-gist{background:var(--green)} .b-branch{background:var(--blue)} .b-observation{background:var(--gray)}
+.b-fix{background:#4a5568}
+#ctx-box{display:none;background:#1a202c;color:#e2e8f0;border-radius:8px;padding:10px;font-size:11px;max-height:300px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;line-height:1.55}
+/* ── 记忆树 ── */
+.tnode{font-size:12px;margin:1px 0;cursor:pointer}
+.tnode .row{display:flex;align-items:baseline;gap:5px;padding:3px 6px;border-radius:5px;border-left:3px solid #ddd;line-height:1.45}
+.tnode .row:hover{background:#f5f5f0}
+.tnode .kids{margin-left:16px;border-left:1px dashed #e0e0d8;padding-left:6px}
+.tgl{width:14px;display:inline-block;color:var(--blue);font-weight:700;user-select:none;flex:0 0 auto}
+.tgl.leaf{color:#ddd;cursor:default}
+.ttxt{flex:1;white-space:pre-wrap;word-break:break-word}
+.t-meta{flex:0 0 auto;font-size:10px;color:#aaa}
+.r-root{border-color:#1a202c!important;font-weight:700;font-size:13px}
+.r-branch{border-color:var(--blue)!important;font-weight:600;background:#f0f6ff}
+.r-attitude{border-color:var(--red)!important}
+.r-strategy{border-color:var(--teal)!important}
+.r-golden{border-color:var(--gold)!important}
+.r-observation{border-color:var(--gray)!important}
+.st{font-size:10px;padding:0 4px;border-radius:3px;margin-left:3px}
+.st-cand{background:#fef3c7;color:#92610e}.st-hyp{background:#e6fffa;color:#234e52}
+.st-doubt{background:#fed7d7;color:#742a2a}.st-dead{background:#edf2f7;color:#a0aec0;text-decoration:line-through}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(44,123,229,.55)}100%{box-shadow:0 0 0 10px rgba(44,123,229,0)}}
+.hit .row{animation:pulse 1.2s ease-out 3;background:#e3f0ff!important;border-left-color:var(--blue)!important}
+#detail{position:fixed;right:20px;bottom:20px;width:380px;max-height:46vh;overflow-y:auto;background:#fff;border:1px solid #d5d5cc;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:14px;font-size:13px;display:none;z-index:9}
+#detail h4{font-size:12px;color:#999;margin-bottom:6px}
+#detail .cid{color:#aaa;font-size:11px;margin-bottom:8px}
+#detail .cbody{line-height:1.7;white-space:pre-wrap}
+#detail .x{position:absolute;top:8px;right:12px;cursor:pointer;color:#bbb;font-size:16px}
+</style>
+</head>
+<body>
+<div id="topbar">
+  <span class="logo">🌳 记忆树 Agent</span>
+  <span class="tag">本地长期记忆系统 · 记忆是树, 不是向量袋子 · 你聊一句, 右边的树亮一片</span>
+  <span class="chips" id="chips"></span>
+</div>
+<div id="main">
+  <!-- 左: 对话 -->
+  <div id="col-chat">
+    <div class="col-h">对话 <small>和"他"聊聊, 看它怎么用记忆</small></div>
+    <div id="scripts">
+      <div class="lbl">📋 演示剧本(点击即问)</div>
+      <button data-q="有个前同事拉我合伙做生意，靠谱吗？">① 合伙机会 → 看"戒备"类记忆如何点亮</button>
+      <button data-q="统计学太难了，我是不是不适合转这行？">② 自我怀疑 → 看失败观与学习方法论</button>
+      <button data-q="下周我又有个面试，帮我准备一下">③ 面试备战 → 看高压模拟策略生效</button>
+      <button data-q="我妈又催二胎了，烦">④ 家庭压力 → 看边界类态度</button>
+      <button data-q="今晚吃什么好">⑤ 无关话题 → 看"没记忆就明说"的诚实</button>
+    </div>
+    <div id="stream"></div>
+    <div id="input-row">
+      <input id="input" placeholder="输入消息, 回车发送…" autocomplete="off">
+      <button class="ghost-btn" id="newtopic" title="硬切话题边界">切话题</button>
+      <button id="send">发送</button>
+    </div>
+  </div>
+  <!-- 中: 本轮透视 -->
+  <div id="col-lens">
+    <div class="col-h">本轮透视 <small>它想了什么 / 想起了什么 —— 全程透明</small></div>
+    <div class="col-b">
+      <div class="sec"><div class="sec-t">🧭 决策(模型自选动作)</div><div id="tools"><div class="tool-card">尚未对话</div></div></div>
+      <div class="sec"><div class="sec-t">📍 记忆注入(命中坐标)</div><div id="hits"><div class="tool-card">尚未对话</div></div></div>
+      <div class="sec"><div class="sec-t">🎯 策略层(由"他的态度"推导的行为指令)</div><div id="strats"><div class="tool-card">尚未对话</div></div></div>
+      <div class="sec">
+        <div class="sec-t" style="cursor:pointer" onclick="toggleCtx()">🔍 完整发给模型的上下文(点击展开/收起)</div>
+        <div id="ctx-box"></div>
+      </div>
+    </div>
+  </div>
+  <!-- 右: 记忆树 -->
+  <div id="col-tree">
+    <div class="col-h">记忆树 <small>对话中命中的节点会亮起 · 点击节点看原文</small>
+      <button class="ghost-btn" style="margin-left:auto" onclick="refreshGraph()">刷新</button>
+      <button class="ghost-btn" onclick="doMaintain()" title="把新对话消化进树">维护</button>
+    </div>
+    <div class="col-b" id="tree"></div>
+  </div>
+</div>
+<div id="detail"><span class="x" onclick="this.parentNode.style.display='none'">✕</span>
+  <h4 id="d-title"></h4><div class="cid" id="d-id"></div><div class="cbody" id="d-body"></div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let HIT_NODES = new Set(), NODE_MAP = {}, TREE = [];
+const TYPE_CN = {root:"树", branch:"分支", gist:"主线", curve:"脉络", insight:"洞察",
+  dive:"细节", golden:"金句", attitude:"态度", strategy:"策略", observation:"观察", fix:"修正"};
+const ST_CN = {"候选":["st-cand","候选"], "假设":["st-hyp","假设"], "存疑":["st-doubt","存疑"],
+  "已推翻":["st-dead","已推翻"], "已修订":["st-dead","已修订"]};
+
+/* ── 顶栏统计 ── */
+async function refreshStats(){
+  const s = await (await fetch("/api/stats")).json();
+  const g = await (await fetch("/api/graph")).json();
+  const ns = g.nodes;
+  const cnt = t => ns.filter(n=>n.type===t && !["已修订","已推翻"].includes(n.status)).length;
+  $("chips").innerHTML =
+    `<span class="chip"><b>${s.raw_turns}</b>原文轮</span>`+
+    `<span class="chip"><b>${ns.length}</b>节点</span>`+
+    `<span class="chip"><b>${cnt("attitude")}</b>态度</span>`+
+    `<span class="chip"><b>${cnt("strategy")}</b>策略</span>`+
+    `<span class="chip"><b>${cnt("golden")}</b>金句</span>`;
+}
+
+/* ── 记忆树渲染 ── */
+async function refreshGraph(){
+  const d = await (await fetch("/api/graph")).json();
+  TREE = d.nodes; NODE_MAP = {};
+  d.nodes.forEach(n => NODE_MAP[n.node_id] = n);
+  const kids = {};
+  d.nodes.forEach(n => { (kids[n.parent||"@"] = kids[n.parent||"@"] || []).push(n); });
+  Object.values(kids).forEach(a => a.sort((x,y)=>x.node_id<y.node_id?-1:1));
+  const roots = (kids["@"]||[]).sort((a,b)=>{
+    const rank = r => r==="a_root"?90 : r==="o_root"?91 : r==="s_root"?92 : 0;
+    return rank(a.node_id)-rank(b.node_id) || (a.node_id<b.node_id?-1:1);
+  });
+  $("tree").innerHTML = "";
+  roots.forEach(r => $("tree").appendChild(renderNode(r, kids)));
+}
+function renderNode(n, kids){
+  const box = document.createElement("div");
+  box.className = "tnode" + (HIT_NODES.has(n.node_id) ? " hit" : "");
+  const row = document.createElement("div");
+  row.className = "row r-" + n.type;
+  const myKids = kids[n.node_id] || [];
+  const tgl = document.createElement("span");
+  tgl.className = "tgl" + (myKids.length ? "" : " leaf");
+  tgl.textContent = myKids.length ? "▾" : "·";
+  tgl.onclick = e => { e.stopPropagation();
+    const k = row.nextSibling; if(!k) return;
+    const hide = k.style.display !== "none";
+    k.style.display = hide ? "none" : "block"; tgl.textContent = hide ? "▸" : "▾"; };
+  const txt = document.createElement("span");
+  txt.className = "ttxt";
+  const badge = document.createElement("span");
+  badge.className = "badge b-" + n.type;
+  badge.textContent = TYPE_CN[n.type] || n.type;
+  txt.appendChild(badge);
+  txt.appendChild(document.createTextNode((n.content||"").slice(0,80) || "(空)"));
+  const st = ST_CN[n.status];
+  if(st){ const s = document.createElement("span"); s.className = "st " + st[0]; s.textContent = st[1]; txt.appendChild(s); }
+  row.appendChild(tgl); row.appendChild(txt);
+  row.onclick = () => showDetail(n);
+  box.appendChild(row);
+  if(myKids.length){
+    const kb = document.createElement("div"); kb.className = "kids";
+    myKids.forEach(c => kb.appendChild(renderNode(c, kids)));
+    box.appendChild(kb);
+  }
+  return box;
+}
+function showDetail(n){
+  $("d-title").textContent = (TYPE_CN[n.type]||n.type) + " · " + (n.branch||"");
+  $("d-id").textContent = n.node_id + " · 状态:" + n.status;
+  $("d-body").textContent = n.content || "(无内容)";
+  $("detail").style.display = "block";
+}
+
+/* ── 透视栏 ── */
+function renderTools(tools){
+  $("tools").innerHTML = tools.map(t =>
+    `<div class="tool-card"><b>${t.tool==="none"?"· 无动作(直接回答)":t.tool}</b><span class="rs">${t.reason||""}</span></div>`
+  ).join("") || "<div class='tool-card'>无</div>";
+}
+function hitCard(c){
+  const sim = Math.round((c.sim||0)*100);
+  return `<div class="hit-card" onclick='showDetail(NODE_MAP[${JSON.stringify(c.node_id)}]||{node_id:"${c.node_id}",type:"",content:"(节点详情见树)",status:"",branch:""})'>
+    <span class="badge b-${c.type}">${TYPE_CN[c.type]||c.type}</span><span class="nid">${c.node_id}</span>
+    <div class="pv">${(c.preview||"").replace(/</g,"&lt;")}</div>
+    <div class="simbar"><i style="width:${sim}%"></i></div></div>`;
+}
+function renderInjected(injected){
+  const mem = injected.filter(c => c.when !== "策略层");
+  const st = injected.filter(c => c.when === "策略层");
+  $("hits").innerHTML = mem.length ? mem.map(hitCard).join("")
+    : "<div class='tool-card'>本轮无记忆注入(相关性闸: 没货就明说, 不硬凑)</div>";
+  $("strats").innerHTML = st.length ? st.map(hitCard).join("")
+    : "<div class='tool-card'>本轮无策略命中(0.55闸: 不相关就不注入, 防态度污染无关话题)</div>";
+}
+async function toggleCtx(){
+  const b = $("ctx-box");
+  if(b.style.display === "block"){ b.style.display = "none"; return; }
+  const d = await (await fetch("/api/context")).json();
+  b.textContent = (d.messages||[]).map(m => "━━ " + m.role + " ━━\n" + m.content).join("\n\n");
+  b.style.display = "block";
+}
+
+/* ── 对话 ── */
+function addMsg(cls, text){
+  const m = document.createElement("div"); m.className = "msg " + cls; m.textContent = text;
+  $("stream").appendChild(m); $("stream").scrollTop = $("stream").scrollHeight; return m;
+}
+async function send(text){
+  text = (text ?? $("input").value).trim();
+  if(!text) return;
+  $("input").value = ""; $("send").disabled = true;
+  addMsg("user", text);
+  const aiBox = addMsg("ai", "…");
+  try{
+    const resp = await fetch("/chat", {method:"POST",
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify({message:text})});
+    const reader = resp.body.getReader(), decoder = new TextDecoder();
+    let buf = "", acc = "";
+    while(true){
+      const {done, value} = await reader.read();
+      if(done) break;
+      buf += decoder.decode(value, {stream:true});
+      const lines = buf.split("\n"); buf = lines.pop();
+      for(const ln of lines){
+        if(!ln.startsWith("data: ")) continue;
+        const obj = JSON.parse(ln.slice(6));
+        if(obj.injected !== undefined){
+          renderInjected(obj.injected);
+          HIT_NODES = new Set(obj.injected.map(x=>x.node_id).filter(Boolean));
+          refreshGraph();
+          setTimeout(()=>{ const h=document.querySelector(".hit");
+            if(h) h.scrollIntoView({behavior:"smooth", block:"center"}); }, 300);
+        }
+        if(obj.tools !== undefined) renderTools(obj.tools);
+        if(obj.delta){ acc += obj.delta; aiBox.textContent = acc;
+          $("stream").scrollTop = $("stream").scrollHeight; }
+        if(obj.error) aiBox.textContent = "出错了：" + obj.error;
+      }
+    }
+  }catch(e){ aiBox.textContent = "请求失败: " + e; }
+  $("send").disabled = false; $("input").focus(); refreshStats();
+}
+$("send").onclick = () => send();
+$("input").onkeydown = e => { if(e.key === "Enter") send(); };
+document.querySelectorAll("#scripts button").forEach(b => b.onclick = () => send(b.dataset.q));
+$("newtopic").onclick = async () => {
+  await fetch("/api/mark_topic", {method:"POST"});
+  addMsg("ai", "📌 已标记话题切换——后台消化时会在这里切一刀, 前后话题不混淆。");
+};
+async function doMaintain(){
+  const r = await (await fetch("/api/maintain", {method:"POST"})).json();
+  addMsg("ai", "🔧 维护完成: " + JSON.stringify(r).slice(0,200));
+  refreshGraph(); refreshStats();
+}
+refreshStats(); refreshGraph();
+</script>
+</body>
+</html>

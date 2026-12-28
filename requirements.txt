@@ -1,0 +1,8 @@
+numpy
+torch
+transformers
+sentence-transformers
+pyyaml
+fastapi
+uvicorn
+openai

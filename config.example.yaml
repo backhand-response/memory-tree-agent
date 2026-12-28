@@ -1,0 +1,15 @@
+# 配置模板: 复制为 config.yaml 后按需修改
+engine: cloud            # cloud=云端API / local=本地Ollama
+cloud:
+  source: ~/.claude/settings.json   # API key从该文件env段读取, 不写入本仓库
+  section: env
+local:
+  base_url: http://127.0.0.1:11434/v1
+  model: qwen2.5:7b-instruct
+app:
+  host: 127.0.0.1
+  port: 8800
+system_prompt: '你是用户的职业规划经理，一个长期陪伴他的顾问。
+  你知道的关于他的一切都来自注入的记忆，不要假装知道别的。
+  注入的历史记忆仅供参考：与当前问题不相关时必须忽略，严禁把记忆碎片当成当前事实编造。
+  没有记忆支撑时，坦承"这个我不了解你"比表演了解他更有价值。'
